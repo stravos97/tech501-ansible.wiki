@@ -22,59 +22,51 @@ Think of it as a recipe for creating a fully functioning website that stores dat
 
 ```mermaid
 graph TB
-    subgraph AWS_VPC["AWS Cloud Environment (VPC)"]
-        subgraph "Infrastructure Provisioning"
-            T[Terraform]-->|Creates|SG[Security Groups]
-            T-->|Provisions|EC2s[EC2 Instances]
-        end
-        
-        subgraph "Security Groups"
-            SG-->|Inbound Rules|Rules[
-                - SSH: 22 from specific IP
-                - HTTP: 80 from anywhere
-                - Node.js: 3000 from anywhere
-                - MongoDB: 27017 from VPC
-                - All outbound traffic allowed
-            ]
-        end
-        
-        subgraph "Configuration Management"
-            AC[Ansible Controller]-->|SSH|AN[App Node]
-            AC-->|SSH|DN[DB Node]
-            
-            subgraph "Controller Components"
-                AC---INV[inventory.yml]
-                AC---CFG[ansible.cfg]
-                AC---PB[Playbooks]
-            end
-            
-            subgraph "App Node"
-                AN---NJS[Node.js v20]
-                AN---PM2[PM2 Process Manager]
-            end
-            
-            subgraph "DB Node"
-                DN---MDB[MongoDB 7.0]
-            end
-        end
-        
-        NJS-->|Connects to|MDB
-        Internet-->|Accesses|NJS
-    end
-
-    classDef terraform fill:#7B42BC,stroke:#333,stroke-width:1px,color:white
-    classDef security fill:#FF6B6B,stroke:#333,stroke-width:1px,color:white
-    classDef ansible fill:#5DADE2,stroke:#333,stroke-width:1px,color:white
-    classDef app fill:#58D68D,stroke:#333,stroke-width:1px,color:white
-    classDef db fill:#F4D03F,stroke:#333,stroke-width:1px,color:black
-    classDef aws fill:#FF9900,stroke:#333,stroke-width:1px,color:black
-    
-    class T terraform
-    class SG,Rules security
-    class AC,INV,CFG,PB ansible
-    class AN,NJS,PM2 app
-    class DN,MDB db
-    class AWS_VPC aws
+ subgraph AWS_VPC["AWS Cloud Environment (VPC)"]
+ subgraph "Infrastructure Provisioning"
+ T[Terraform]-->|Creates|SG[Security Groups]
+ T-->|Provisions|EC2s[EC2 Instances]
+ end
+ 
+ subgraph "Security Rules"
+ SG-->|Inbound|SSH["SSH: 22<br>From: Specific IP"]
+ SG-->|Inbound|HTTP["HTTP: 80<br>From: Anywhere"]
+ SG-->|Inbound|NodeJS["Node.js: 3000<br>From: Anywhere"]
+ SG-->|Inbound|MongoDB["MongoDB: 27017<br>From: VPC Only"]
+ SG-->|Outbound|ALL["All Traffic<br>To: Anywhere"]
+ end
+ 
+ subgraph "Configuration Management"
+ AC[Ansible Controller]-->|SSH|AN[App Node]
+ AC-->|SSH|DN[DB Node]
+ subgraph "Controller Components"
+ AC---INV[inventory.yml]
+ AC---CFG[ansible.cfg]
+ AC---PB[Playbooks]
+ end
+ subgraph "App Node"
+ AN---NJS[Node.js v20]
+ AN---PM2[PM2 Process Manager]
+ end
+ subgraph "DB Node"
+ DN---MDB[MongoDB 7.0]
+ end
+ end
+ NJS-->|Connects to|MDB
+ Internet-->|Accesses|NJS
+ end
+ classDef terraform fill:#7B42BC,stroke:#333,stroke-width:1px,color:white
+ classDef security fill:#FF6B6B,stroke:#333,stroke-width:1px,color:white
+ classDef ansible fill:#5DADE2,stroke:#333,stroke-width:1px,color:white
+ classDef app fill:#58D68D,stroke:#333,stroke-width:1px,color:white
+ classDef db fill:#F4D03F,stroke:#333,stroke-width:1px,color:black
+ classDef aws fill:#FF9900,stroke:#333,stroke-width:1px,color:black
+ class T terraform
+ class SG,SSH,HTTP,NodeJS,MongoDB,ALL security
+ class AC,INV,CFG,PB ansible
+ class AN,NJS,PM2 app
+ class DN,MDB db
+ class AWS_VPC aws
 ```
 
 ### Architecture Explained
