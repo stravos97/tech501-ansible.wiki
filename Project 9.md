@@ -118,7 +118,7 @@ This diagram shows our AWS cloud infrastructure components and their relationshi
 
 The system operates through automated infrastructure creation (Terraform), configuration (Ansible), and runtime operation (Node.js + MongoDB), creating a reproducible, reliable infrastructure.
 
-#### 8.The Flow of Operations
+#### 8. The Flow of Operations
 
 1. **Infrastructure Creation**: Terraform code executes to provision EC2 instances and configure security groups in AWS
 2. **Initial Access**: Ansible Controller connects to newly created servers via SSH
