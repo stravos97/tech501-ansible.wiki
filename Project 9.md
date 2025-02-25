@@ -71,51 +71,64 @@ graph TB
 
 ### Architecture Explained
 
-This diagram shows how everything connects in our project. Let's break it down step by step:
+This diagram shows our AWS cloud infrastructure components and their relationships.
 
 #### 1. AWS Cloud Environment (Yellow)
-- This is like renting space in a digital data center where our computers will live
-- AWS (Amazon Web Services) provides virtual computers that run in their data centers
 
-#### 2. Terraform for Infrastructure (Purple)
-- **What it does**: Creates virtual computers and sets up security rules
-- **How it works**: We write code that tells AWS what to create
-- **Why it's useful**: We can create identical setups repeatedly without manual work
+- Virtual Private Cloud (VPC) providing isolated network environment
+- Secure foundation for all infrastructure components
 
-#### 3. Security Groups (Red)
-- **What they are**: Virtual firewalls that control who can access our computers
-- **How they work**: They have rules that say which types of connections are allowed
-- **Why they're important**: They keep our application secure from unauthorized access
+#### 2. Infrastructure Provisioning with Terraform (Purple)
 
-#### 4. Ansible Controller (Blue)
-- **What it is**: A computer that manages the setup of other computers
-- **How it works**: It connects to other computers via SSH and runs commands on them
-- **Why it's useful**: It automates the installation and configuration of software
+- Defines and creates infrastructure as code
+- Automatically provisions EC2 instances and security groups
+- Ensures consistency across environments
 
-#### 5. App Node (Green)
-- **What it is**: The computer that runs our website/application
-- **What it runs**: 
-  - Node.js: A platform for running JavaScript code on a server
-  - PM2: A tool that keeps our application running even if it crashes
+#### 3. Security Groups and Rules (Red)
+
+- Configured access controls:
+  - SSH (22): Specific IPs only
+  - HTTP (80) & Node.js (3000): Public access
+  - MongoDB (27017): VPC internal only
+  - All outbound traffic allowed
+
+#### 4. Ansible Configuration Management (Blue)
+
+- Orchestrates server configuration via SSH
+- Uses inventory files and playbooks to automate setup
+- Separates infrastructure (what) from configuration (how)
+
+#### 5. Application Node (Green)
+
+- Runs Node.js v20 for application logic
+- Uses PM2 for process management and reliability
+- Handles user requests and application business logic
 
 #### 6. Database Node (Yellow)
-- **What it is**: The computer that stores our application's data
-- **What it runs**: MongoDB, a database system that stores data in a flexible, JSON-like format
 
-#### 7. Connections
-- The Ansible Controller connects to both the App Node and DB Node to set them up
-- The App Node connects to the DB Node to store and retrieve data
-- Users from the internet connect to the App Node to use our application
+- MongoDB 7.0 for data persistence
+- Document-oriented database for flexible data storage
+- Accessible only from within the VPC
 
-#### The Flow of Operations
+#### 7. Data Flow
 
-1. **First**, Terraform creates the virtual computers and security rules in AWS
-2. **Then**, the Ansible Controller connects to these computers
-3. **Next**, Ansible installs and configures the necessary software on each computer
-4. **Finally**, the application runs with Node.js talking to MongoDB for data storage
+- Internet users connect to App Node (port 3000)
+- App Node communicates with Database Node (port 27017)
+- Ansible Controller maintains both nodes via SSH
 
-Think of it like building a house: Terraform creates the foundation and structure, while Ansible furnishes and decorates each room according to its purpose.
+The system operates through automated infrastructure creation (Terraform), configuration (Ansible), and runtime operation (Node.js + MongoDB), creating a reproducible, reliable infrastructure.
 
+#### 8.The Flow of Operations
+
+1. **Infrastructure Creation**: Terraform code executes to provision EC2 instances and configure security groups in AWS
+2. **Initial Access**: Ansible Controller connects to newly created servers via SSH
+3. **App Node Setup**: Ansible installs Node.js, PM2, and deploys application code
+4. **Database Setup**: Ansible installs and configures MongoDB on the DB Node
+5. **Service Startup**: Application services start and establish database connection
+6. **Runtime Operation**: Users connect to the application, which reads/writes data to MongoDB
+7. **Ongoing Management**: Ansible handles configuration updates and maintenance tasks
+
+---
 ## Key Concepts
 
 Before diving into the implementation, let's understand some key concepts:
