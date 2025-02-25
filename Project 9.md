@@ -9,7 +9,7 @@ This project demonstrates how to use Infrastructure as Code (IaC) and Configurat
 - **Node.js v20** for the application tier (the website/app users interact with)
 - **MongoDB v7.0** for the database tier (where data is stored)
 
-### What This Means for Beginners
+### What This Means
 
 This is a guide to automatically set up a complete web application with:
 - **Two-tier application**: An application split into two main parts - the front-end (what users interact with) and the back-end (where data is stored)
@@ -77,7 +77,7 @@ graph TB
     class AWS_VPC aws
 ```
 
-### Architecture Explained for Beginners
+### Architecture Explained
 
 This diagram shows how everything connects in our project. Let's break it down step by step:
 
@@ -124,7 +124,7 @@ This diagram shows how everything connects in our project. Let's break it down s
 
 Think of it like building a house: Terraform creates the foundation and structure, while Ansible furnishes and decorates each room according to its purpose.
 
-## Key Concepts for Beginners
+## Key Concepts
 
 Before diving into the implementation, let's understand some key concepts:
 
@@ -186,7 +186,7 @@ resource "aws_instance" "db_instance" {
 }
 ```
 
-#### Code Explanation for Beginners
+#### Code Explanation
 
 This Terraform code creates our virtual computers in AWS. Let's break it down line by line:
 
@@ -306,7 +306,7 @@ resource "aws_security_group" "app_sg" {
 }
 ```
 
-#### Security Group Explanation for Beginners
+#### Security Group Explanation
 
 This code creates a virtual firewall (security group) that controls who can access our computers. Think of it like setting up security guards with specific instructions:
 
@@ -330,7 +330,7 @@ This code creates a virtual firewall (security group) that controls who can acce
    - It allows all outgoing traffic to anywhere
    - `protocol = "-1"` means "all protocols"
 
-**Security Note for Beginners**: In a production environment, you would typically restrict MongoDB access to only come from your application servers, not from anywhere on the internet. This setup is simplified for learning purposes.
+**Security Note**: In a production environment, you would typically restrict MongoDB access to only come from your application servers, not from anywhere on the internet. This setup is simplified for learning purposes.
 
 ### 2. Ansible Controller Setup
 
@@ -1348,7 +1348,7 @@ This single playbook automates the entire deployment process from start to finis
      - Check security group allows SSH (port 22)
      - Verify key permissions (chmod 400)
      - Confirm correct IP addresses in inventory
-   - **For Beginners**: Make sure your virtual firewall allows remote access and your key file has the right permissions.
+   - ***: Make sure your virtual firewall allows remote access and your key file has the right permissions.
 
 2. **MongoDB Connection Issues**
    - **Issue**: Application cannot connect to database
@@ -1356,7 +1356,7 @@ This single playbook automates the entire deployment process from start to finis
      - Verify MongoDB is running: `systemctl status mongod`
      - Check MongoDB configuration: `cat /etc/mongod.conf`
      - Confirm security group allows port 27017
-   - **For Beginners**: Make sure your database is running, configured to accept connections, and your virtual firewall allows database traffic.
+   - ***: Make sure your database is running, configured to accept connections, and your virtual firewall allows database traffic.
 
 3. **Node.js App Problems**
    - **Issue**: Application doesn't start or crashes
@@ -1364,7 +1364,7 @@ This single playbook automates the entire deployment process from start to finis
      - Check PM2 logs: `pm2 logs`
      - Verify Node.js version: `node --version`
      - Check environment variables: `env | grep DB_HOST`
-   - **For Beginners**: Look at the application logs to see error messages, make sure you have the right version of Node.js, and check if the application knows where to find the database.
+   - ***: Look at the application logs to see error messages, make sure you have the right version of Node.js, and check if the application knows where to find the database.
 
 ### Best Practices
 
@@ -1372,19 +1372,19 @@ This single playbook automates the entire deployment process from start to finis
    - Use specific CIDR blocks for SSH access
    - Implement MongoDB authentication
    - Keep security group rules minimal
-   - **For Beginners**: Only allow remote access from specific IP addresses, use passwords for your database, and only open the ports you actually need.
+   - ***: Only allow remote access from specific IP addresses, use passwords for your database, and only open the ports you actually need.
 
 2. **Maintenance**
    - Regularly update Node.js and MongoDB
    - Monitor PM2 processes
    - Backup MongoDB data
-   - **For Beginners**: Keep your software up to date, check that your application is running properly, and make regular backups of your database.
+   - ***: Keep your software up to date, check that your application is running properly, and make regular backups of your database.
 
 3. **Scalability**
    - Use dynamic inventory
    - Implement load balancing
    - Consider containerization
-   - **For Beginners**: As your application grows, you'll want to automatically discover new servers, distribute traffic across multiple servers, and package your application in containers for easier deployment.
+   - ***: As your application grows, you'll want to automatically discover new servers, distribute traffic across multiple servers, and package your application in containers for easier deployment.
 
 ## Learning Outcomes
 
@@ -1392,21 +1392,21 @@ This single playbook automates the entire deployment process from start to finis
    - Terraform for AWS resource management
    - Security group configuration
    - Network setup
-   - **For Beginners**: You've learned how to automatically create and configure virtual computers in the cloud.
+   - ***: You've learned how to automatically create and configure virtual computers in the cloud.
 
 2. **Configuration Management**
    - Ansible playbook development
    - Inventory management
    - Multi-tier application deployment
-   - **For Beginners**: You've learned how to automatically install and configure software on multiple computers.
+   - ***: You've learned how to automatically install and configure software on multiple computers.
 
 3. **Best Practices**
    - Security considerations
    - Environment configuration
    - Application deployment strategies
-   - **For Beginners**: You've learned how to deploy applications securely and efficiently.
+   - ***: You've learned how to deploy applications securely and efficiently.
 
-## Conclusion for Beginners
+## Conclusion
 
 This project has shown you how to:
 1. Create virtual computers in the cloud using code
