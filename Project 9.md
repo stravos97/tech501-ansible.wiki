@@ -1424,5 +1424,3 @@ The power of this approach is that you can:
 - Make changes quickly and consistently
 - Document your entire infrastructure as code
 - Scale up easily as your needs grow
-
-Think of it as building with digital Lego blocks - once you've figured out how the pieces fit together, you can build the same structure again and again, or modify it to create something new.
