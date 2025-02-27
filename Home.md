@@ -5,12 +5,12 @@
 
 - [Overview](#Overview)
 - [Architecture](#Architecture)
-- [Key Concepts](https://github.com/stravos97/tech501-ansible/wiki/Key-Concepts)
-- [Day 1: Infrastructure and App Node Setup](https://github.com/stravos97/tech501-ansible/wiki/Day-1:-Infrastructure-and-App-Node-Setup)
-- [Day 2: Database Node Setup and Integration](https://github.com/stravos97/tech501-ansible/wiki/Day-2:-Database-Node-Setup-and-Integration)
-- [Step-by-Step Implementation Guide](https://github.com/stravos97/tech501-ansible/wiki/Step-by-Step-Implementation-Guide)
-- [Troubleshooting Guide](https://github.com/stravos97/tech501-ansible/wiki/Troubleshooting-Guide)
-- [Learning Outcomes](https://github.com/stravos97/tech501-ansible/wiki/Learning-Outcomes)
+- [Key Concepts](https://github.com/stravos97/tech501-ansible/wiki/key-concepts)
+- [Day 1: Infrastructure and App Node Setup](https://github.com/stravos97/tech501-ansible/wiki/day1-setup)
+- [Day 2: Database Node Setup and Integration](https://github.com/stravos97/tech501-ansible/wiki/day2-setup)
+- [Step-by-Step Implementation Guide](https://github.com/stravos97/tech501-ansible/wiki/implementation-guide)
+- [Troubleshooting Guide](https://github.com/stravos97/tech501-ansible/wiki/troubleshooting)
+- [Learning Outcomes](https://github.com/stravos97/tech501-ansible/wiki/learning-outcomes)
 
 ## Overview
 
