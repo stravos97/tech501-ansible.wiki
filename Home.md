@@ -3,14 +3,14 @@
 
 ## Table of Contents
 
-- [Overview](#overview)
-- [Architecture](#architecture)
-- [Key Concepts](key-concepts.md)
-- [Day 1: Infrastructure and App Node Setup](day1-setup.md)
-- [Day 2: Database Node Setup and Integration](day2-setup.md)
-- [Step-by-Step Implementation Guide](implementation-guide.md)
-- [Troubleshooting Guide](troubleshooting.md)
-- [Learning Outcomes](learning-outcomes.md)
+- [Overview](#Overview)
+- [Architecture](#Architecture)
+- [Key Concepts](https://github.com/stravos97/tech501-ansible/wiki/Key-Concepts)
+- [Day 1: Infrastructure and App Node Setup](https://github.com/stravos97/tech501-ansible/wiki/Day-1:-Infrastructure-and-App-Node-Setup)
+- [Day 2: Database Node Setup and Integration](https://github.com/stravos97/tech501-ansible/wiki/Day-2:-Database-Node-Setup-and-Integration)
+- [Step-by-Step Implementation Guide](https://github.com/stravos97/tech501-ansible/wiki/Step-by-Step-Implementation-Guide)
+- [Troubleshooting Guide](https://github.com/stravos97/tech501-ansible/wiki/Troubleshooting-Guide)
+- [Learning Outcomes](https://github.com/stravos97/tech501-ansible/wiki/Learning-Outcomes)
 
 ## Overview
 
