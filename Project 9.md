@@ -116,8 +116,6 @@ This diagram shows our AWS cloud infrastructure components and their relationshi
 - App Node communicates with Database Node (port 27017)
 - Ansible Controller maintains both nodes via SSH
 
-The system operates through automated infrastructure creation (Terraform), configuration (Ansible), and runtime operation (Node.js + MongoDB), creating a reproducible, reliable infrastructure.
-
 #### 8. The Flow of Operations
 
 1. **Infrastructure Creation**: Terraform code executes to provision EC2 instances and configure security groups in AWS
@@ -150,6 +148,22 @@ Before diving into the implementation, let's understand some key concepts:
 - **Application tier**: Handles user interactions and business logic
 - **Database tier**: Stores and manages data
 - **Benefits**: Better security, easier maintenance, and improved performance
+
+### What is Ansible?
+Ansible is an open-source automation tool that:
+- Uses SSH for server communication
+- Requires no agents on target machines
+- Uses YAML for configuration files
+- Follows a declarative approach
+- Is idempotent (safe to run multiple times)
+
+#### Industry Usage
+Companies using Ansible include:
+- NASA
+- Red Hat
+- Siemens
+- Cisco
+- Twitter
 
 ## Day 1: Infrastructure and App Node Setup
 
@@ -218,35 +232,6 @@ This Terraform code creates our virtual computers in AWS. Let's break it down li
 5. `resource "aws_instance" "db_instance" { ... }`:
    - This creates our second virtual computer for the database
    - It has the same settings as the app instance
-
-The actual values for these settings come from variables (var.instance_ami_id, etc.) which are defined in another file called variable.tf:
-
-```hcl
-# From variable.tf
-variable "app_instance_name" {
-  description = "Name for the app instance"
-  type        = string
-  default     = "tech501-haashim-ansible-controller"
-}
-
-variable "db_instance_name" {
-  description = "Name for the database instance"
-  type        = string
-  default     = "tech501-haashim-ansible-node-db"
-}
-
-variable "instance_type" {
-  description = "The type of EC2 instance to launch"
-  type        = string
-  default     = "t3.micro"
-}
-
-variable "instance_ami_id" {
-  description = "The AMI ID to use for the EC2 instance"
-  type        = string
-  default     = "ami-0c1c30571d2dae5c9"
-}
-```
 
 #### Security Group Configuration
 ```hcl
@@ -376,27 +361,6 @@ These commands install Ansible on the controller machine. Let's break them down:
    - Installs Ansible itself
    - Again, `-y` automatically answers "yes" to any prompts
 
-In our setup script (`setup_ansible.sh`), we automate this process by SSH-ing into the controller and running these commands:
-
-```bash
-# From setup_ansible.sh
-ssh -i $SSH_KEY $CONTROLLER << 'EOF'
-    echo "🔧 Setting up Ansible environment..."
-    
-    # Update package list and install Ansible
-    echo "📦 Installing Ansible..."
-    sudo apt update
-    sudo apt install ansible -y
-    check_status "Ansible installation"
-
-    # Verify Ansible installation
-    ansible --version
-    check_status "Ansible version check"
-    
-    # ... more setup commands ...
-EOF
-```
-
 #### Configure SSH Access
 ```bash
 # Create SSH directory
@@ -406,8 +370,8 @@ mkdir -p ~/.ssh
 chmod 700 ~/.ssh
 
 # Copy and secure private key
-cp /path/to/your-key.pem ~/.ssh/
-chmod 400 ~/.ssh/your-key.pem
+cp /path/to/your-key.pem ~/.ssh/id_rsa
+chmod 600 ~/.ssh/id_rsa
 ```
 
 #### SSH Configuration Explained
@@ -423,33 +387,14 @@ These commands set up secure access to our target machines:
    - Sets permissions so only you can access this directory
    - `700` means read, write, and execute permissions for the owner only
 
-3. `cp /path/to/your-key.pem ~/.ssh/`:
+3. `cp /path/to/your-key.pem ~/.ssh/id_rsa`:
    - Copies your private key to the SSH directory
    - This key is like a special password that lets you access your AWS instances
 
-4. `chmod 400 ~/.ssh/your-key.pem`:
+4. `chmod 600 ~/.ssh/id_rsa`:
    - Sets permissions so only you can read this key file
-   - `400` means read permission for the owner only
+   - `600` means read and write permission for the owner only
    - This is a security requirement for SSH keys
-
-In our setup script, we automate this by copying the key from our local machine to the controller:
-
-```bash
-# From setup_ansible.sh
-# First copy the SSH key to the controller
-scp -i $SSH_KEY $SSH_KEY $CONTROLLER:~/.ssh/id_rsa
-check_status "SSH key copy"
-
-# Then set proper permissions
-ssh -i $SSH_KEY $CONTROLLER << 'EOF'
-    # Set proper permissions for SSH
-    chmod 600 ~/.ssh/id_rsa
-    chmod 700 ~/.ssh
-    check_status "SSH permissions"
-    
-    # ... more setup commands ...
-EOF
-```
 
 #### Configure Inventory
 ```yaml
@@ -488,22 +433,41 @@ The inventory file tells Ansible which machines to manage and how to connect to 
 4. `db:` - This is a group for our database servers
    - Similar structure to the web group, but for our database server
 
-In our setup script, we create a simpler version of this file:
+### 3. Ad Hoc Commands
 
+#### What are Ad Hoc Commands?
+Ad hoc commands are one-line commands used for simple tasks, like checking system status or running quick updates.
+
+#### Example Commands:
 ```bash
-# From setup_ansible.sh
-# Create inventory file
-echo "📝 Creating inventory..."
-cat > ~/hosts << 'HOSTS'
-[app]
-172.31.57.64
-HOSTS
-check_status "hosts file creation"
+# Ping test
+ansible web -m ping
+
+# Get system info
+ansible web -m setup
+
+# Update packages
+ansible web -m apt -a "update_cache=yes upgrade=yes" --become
 ```
 
-This creates a file called `hosts` with a simple group called `[app]` containing one server. In a real project, we would expand this to include both app and db groups.
+#### Methods for Update/Upgrade:
 
-### 3. App Node Configuration
+1. **Command Module:**
+```bash
+ansible web -m command -a "apt update && apt upgrade -y" --become
+```
+
+2. **Shell Module:**
+```bash
+ansible web -m shell -a "apt update && apt upgrade -y" --become
+```
+
+3. **Apt Module (Best Practice):**
+```bash
+ansible web -m apt -a "update_cache=yes upgrade=yes" --become
+```
+
+### 4. App Node Configuration
 
 #### Node.js Installation Playbook
 ```yaml
@@ -512,13 +476,19 @@ This creates a file called `hosts` with a simple group called `[app]` containing
 - name: Install Node.js and PM2
   hosts: web
   become: true
+  vars:
+    nodejs_version: "20.x"
+    nodejs_keyring: /usr/share/keyrings/nodesource.gpg
   
   tasks:
+    - name: Add NodeSource repository
+      apt_repository:
+        repo: "deb [signed-by={{ nodejs_keyring }}] https://deb.nodesource.com/node_{{ nodejs_version }} {{ ansible_distribution_release }} main"
+        state: present
+
     - name: Install Node.js
       apt:
-        name: 
-          - nodejs
-          - npm
+        name: nodejs
         state: present
         update_cache: yes
         
@@ -540,26 +510,35 @@ This Ansible playbook installs Node.js and PM2 on our application server:
 
 4. `become: true` - This tells Ansible to use sudo (become a superuser) for these tasks
 
-5. `tasks:` - This begins the list of tasks to perform
+5. `vars:` - This defines variables to use in the playbook
+   - `nodejs_version: "20.x"` - The version of Node.js to install
+   - `nodejs_keyring: /usr/share/keyrings/nodesource.gpg` - The path to store the package signing key
 
-6. First task:
+6. `tasks:` - This begins the list of tasks to perform
+
+7. First task:
+   - `name: Add NodeSource repository` - A description of what this task does
+   - `apt_repository:` - Use the apt_repository module
+     - `repo:` - The repository to add (using variables for flexibility)
+     - `state: present` - Ensure this repository is added
+
+8. Second task:
    - `name: Install Node.js` - A description of what this task does
    - `apt:` - Use the apt module (for Ubuntu package management)
-     - `name:` - The packages to install (nodejs and npm)
-     - `state: present` - Ensure these packages are installed
+     - `name: nodejs` - The package to install
+     - `state: present` - Ensure this package is installed
      - `update_cache: yes` - Update the package list before installing
 
-7. Second task:
+9. Third task:
    - `name: Install PM2 globally` - A description of what this task does
    - `npm:` - Use the npm module (Node.js package manager)
      - `name: pm2` - The package to install
      - `global: yes` - Install it globally (available to all users)
 
 This playbook is like giving instructions to a robot:
-1. Go to all computers in the "web" group
-2. Become a superuser (sudo)
-3. Install Node.js and npm using apt
-4. Install PM2 globally using npm
+1. Add the official Node.js software repository
+2. Install Node.js from that repository
+3. Install PM2 globally using npm
 
 #### App Deployment Playbook
 ```yaml
@@ -570,20 +549,19 @@ This playbook is like giving instructions to a robot:
   become: true
   
   tasks:
-    - name: Copy app files
-      synchronize:
-        src: ~/app/
-        dest: /home/ubuntu/app
-      become: false
-      
+    - name: Clone application
+      git:
+        repo: https://github.com/stravos97/node-sparta-test-app.git
+        dest: /repo
+        
     - name: Install app dependencies
       npm:
-        path: /home/ubuntu/app
+        path: /repo/app
         state: present
       become: false
       
     - name: Start app with PM2
-      shell: cd /home/ubuntu/app && pm2 start app.js
+      shell: cd /repo/app && pm2 start app.js
       become: false
 ```
 
@@ -598,27 +576,26 @@ This playbook deploys our Node.js application to the application server:
 3. `become: true` - Use sudo for these tasks (but note that some tasks override this)
 
 4. First task:
-   - `name: Copy app files` - A description of what this task does
-   - `synchronize:` - Use the synchronize module (similar to rsync)
-     - `src: ~/app/` - The source directory on the controller
-     - `dest: /home/ubuntu/app` - The destination directory on the target
-   - `become: false` - Don't use sudo for this task (to avoid permission issues)
+   - `name: Clone application` - A description of what this task does
+   - `git:` - Use the git module
+     - `repo: https://github.com/stravos97/node-sparta-test-app.git` - The repository to clone
+     - `dest: /repo` - The destination directory on the target
 
 5. Second task:
    - `name: Install app dependencies` - A description of what this task does
    - `npm:` - Use the npm module
-     - `path: /home/ubuntu/app` - The directory containing package.json
+     - `path: /repo/app` - The directory containing package.json
      - `state: present` - Ensure dependencies are installed
    - `become: false` - Don't use sudo for this task
 
 6. Third task:
    - `name: Start app with PM2` - A description of what this task does
    - `shell:` - Run a shell command
-     - `cd /home/ubuntu/app && pm2 start app.js` - Change to the app directory and start the app with PM2
+     - `cd /repo/app && pm2 start app.js` - Change to the app directory and start the app with PM2
    - `become: false` - Don't use sudo for this task
 
 This playbook:
-1. Copies your application files from the controller to the application server
+1. Clones the application code from a GitHub repository
 2. Installs the application's dependencies using npm
 3. Starts the application using PM2 (which keeps it running even if it crashes)
 
@@ -636,21 +613,25 @@ This playbook:
   
   tasks:
     - name: Import MongoDB public key
-      apt_key:
-        url: https://www.mongodb.org/static/pgp/server-7.0.asc
-        state: present
+      ansible.builtin.shell: |
+        curl -fsSL https://www.mongodb.org/static/pgp/server-7.0.asc | \
+        gpg -o /usr/share/keyrings/mongodb-server-7.0.gpg \
+        --dearmor
+      args:
+        creates: /usr/share/keyrings/mongodb-server-7.0.gpg
         
     - name: Add MongoDB repository
-      apt_repository:
-        repo: deb [ arch=amd64,arm64 ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/7.0 multiverse
+      ansible.builtin.apt_repository:
+        repo: "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] https://repo.mongodb.org/apt/ubuntu {{ ansible_distribution_release }}/mongodb-org/7.0 multiverse"
         state: present
-        filename: mongodb-org-7.0
         
-    - name: Install MongoDB
-      apt:
-        name: mongodb-org
+    - name: Install MongoDB 7.0.6
+      ansible.builtin.apt:
+        name:
+          - mongodb-org=7.0.6
+          - mongodb-org-database=7.0.6
+          - mongodb-org-server=7.0.6
         state: present
-        update_cache: yes
 ```
 
 #### MongoDB Installation Explained
@@ -665,33 +646,26 @@ This playbook installs MongoDB on our database server:
 
 4. First task:
    - `name: Import MongoDB public key` - A description of what this task does
-   - `apt_key:` - Use the apt_key module (for managing APT package keys)
-     - `url: https://www.mongodb.org/static/pgp/server-7.0.asc` - The URL of the MongoDB public key
-     - `state: present` - Ensure the key is added
+   - `ansible.builtin.shell:` - Run a shell command
+     - The command downloads the MongoDB public key and converts it to the right format
+     - `args: creates:` - Only run this command if the file doesn't exist yet
 
 5. Second task:
    - `name: Add MongoDB repository` - A description of what this task does
-   - `apt_repository:` - Use the apt_repository module (for managing APT repositories)
-     - `repo:` - The repository to add
+   - `ansible.builtin.apt_repository:` - Use the apt_repository module (for managing APT repositories)
+     - `repo:` - The repository to add, using the key we just imported
      - `state: present` - Ensure the repository is added
-     - `filename: mongodb-org-7.0` - The name of the file to create in /etc/apt/sources.list.d/
 
 6. Third task:
-   - `name: Install MongoDB` - A description of what this task does
-   - `apt:` - Use the apt module
-     - `name: mongodb-org` - The package to install
-     - `state: present` - Ensure it's installed
-     - `update_cache: yes` - Update the package list before installing
+   - `name: Install MongoDB 7.0.6` - A description of what this task does
+   - `ansible.builtin.apt:` - Use the apt module
+     - `name:` - A list of the specific MongoDB packages to install with exact versions
+     - `state: present` - Ensure they're installed
 
 This playbook:
 1. Adds the MongoDB public key for secure package verification
 2. Adds the official MongoDB repository to get the correct version
-3. Installs MongoDB from that repository
-
-It's like telling a robot:
-1. Get the security key so we can verify the MongoDB software is authentic
-2. Add the address of the MongoDB software store
-3. Install MongoDB from that store
+3. Installs specific versions of MongoDB packages from that repository
 
 #### MongoDB Configuration Playbook
 ```yaml
@@ -703,14 +677,13 @@ It's like telling a robot:
   
   tasks:
     - name: Configure MongoDB to accept connections
-      lineinfile:
+      replace:
         path: /etc/mongod.conf
-        regexp: '  bindIp: 127.0.0.1'
-        line: '  bindIp: 0.0.0.0'
-        backrefs: yes
+        regexp: 'bindIp: 127\.0\.0\.1'
+        replace: "bindIp: 0.0.0.0"
       
     - name: Start and enable MongoDB
-      service:
+      systemd:
         name: mongod
         state: started
         enabled: yes
@@ -728,15 +701,14 @@ This playbook configures MongoDB to accept connections from other servers:
 
 4. First task:
    - `name: Configure MongoDB to accept connections` - A description of what this task does
-   - `lineinfile:` - Use the lineinfile module (for changing specific lines in files)
+   - `replace:` - Use the replace module (for replacing text in files with regex)
      - `path: /etc/mongod.conf` - The file to modify
-     - `regexp: '  bindIp: 127.0.0.1'` - The line to find (MongoDB's default configuration)
-     - `line: '  bindIp: 0.0.0.0'` - The line to replace it with
-     - `backrefs: yes` - Preserve the indentation of the original line
+     - `regexp: 'bindIp: 127\.0\.0\.1'` - The text pattern to find (MongoDB's default configuration)
+     - `replace: "bindIp: 0.0.0.0"` - The text to replace it with
 
 5. Second task:
    - `name: Start and enable MongoDB` - A description of what this task does
-   - `service:` - Use the service module (for managing system services)
+   - `systemd:` - Use the systemd module (for managing system services)
      - `name: mongod` - The service to manage
      - `state: started` - Ensure the service is running
      - `enabled: yes` - Ensure the service starts automatically on boot
@@ -750,56 +722,65 @@ By default, MongoDB only accepts connections from the same computer (127.0.0.1).
 ### 2. Complete Deployment Playbook
 
 ```yaml
-# deploy_all.yml
+# prov-app-all.yml
 ---
-- name: Configure MongoDB
+# First play: Configure MongoDB
+- name: Install and configure MongoDB
   hosts: db
   become: true
-  
   tasks:
     - name: Import MongoDB public key
-      apt_key:
-        url: https://www.mongodb.org/static/pgp/server-7.0.asc
-        state: present
+      ansible.builtin.shell: |
+        curl -fsSL https://www.mongodb.org/static/pgp/server-7.0.asc | \
+        gpg -o /usr/share/keyrings/mongodb-server-7.0.gpg \
+        --dearmor
+      args:
+        creates: /usr/share/keyrings/mongodb-server-7.0.gpg
         
     - name: Add MongoDB repository
-      apt_repository:
-        repo: deb [ arch=amd64,arm64 ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/7.0 multiverse
+      ansible.builtin.apt_repository:
+        repo: "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] https://repo.mongodb.org/apt/ubuntu {{ ansible_distribution_release }}/mongodb-org/7.0 multiverse"
         state: present
-        filename: mongodb-org-7.0
         
-    - name: Install MongoDB
-      apt:
-        name: mongodb-org
+    - name: Install MongoDB 7.0.6
+      ansible.builtin.apt:
+        name:
+          - mongodb-org=7.0.6
+          - mongodb-org-database=7.0.6
+          - mongodb-org-server=7.0.6
         state: present
-        update_cache: yes
         
-    - name: Configure MongoDB to accept connections
-      lineinfile:
+    - name: Update MongoDB bindIp
+      replace:
         path: /etc/mongod.conf
-        regexp: '  bindIp: 127.0.0.1'
-        line: '  bindIp: 0.0.0.0'
-        backrefs: yes
-      
-    - name: Start and enable MongoDB
-      service:
+        regexp: 'bindIp: 127\.0\.0\.1'
+        replace: "bindIp: 0.0.0.0"
+
+    - name: Start MongoDB
+      systemd:
         name: mongod
         state: started
         enabled: yes
 
+# Second play: Configure Application
 - name: Deploy Node.js Application
   hosts: web
   become: true
   
   vars:
-    db_host: "{{ hostvars[groups['db'][0]]['ansible_host'] }}"
+    nodejs_version: "20.x"
+    nodejs_keyring: /usr/share/keyrings/nodesource.gpg
+    db_host: "mongodb://{{ hostvars['ec2-db-vm']['ansible_host'] }}:27017/posts"
   
   tasks:
+    - name: Add NodeSource repository
+      apt_repository:
+        repo: "deb [signed-by={{ nodejs_keyring }}] https://deb.nodesource.com/node_{{ nodejs_version }} {{ ansible_distribution_release }} main"
+        state: present
+
     - name: Install Node.js
       apt:
-        name: 
-          - nodejs
-          - npm
+        name: nodejs
         state: present
         update_cache: yes
         
@@ -808,20 +789,19 @@ By default, MongoDB only accepts connections from the same computer (127.0.0.1).
         name: pm2
         global: yes
         
-    - name: Copy app files
-      synchronize:
-        src: ~/app/
-        dest: /home/ubuntu/app
-      become: false
-      
+    - name: Clone application
+      git:
+        repo: https://github.com/stravos97/node-sparta-test-app.git
+        dest: /repo
+        
     - name: Install app dependencies
       npm:
-        path: /home/ubuntu/app
+        path: /repo/app
         state: present
       become: false
       
     - name: Start app with PM2 and DB connection
-      shell: cd /home/ubuntu/app && DB_HOST={{ db_host }} pm2 start app.js
+      shell: cd /repo/app && DB_HOST={{ db_host }} pm2 start app.js
       become: false
 ```
 
@@ -837,30 +817,31 @@ This playbook combines all the previous steps into one file. It has two plays:
 
 **Second Play: Deploy Node.js Application**
 - Targets the "web" group
-- Sets a variable `db_host` to the IP address of the first machine in the "db" group
-- Installs Node.js and PM2
-- Copies the application files
+- Sets variables including a `db_host` that references the IP address of the database server
+- Adds the Node.js repository
+- Installs Node.js
+- Installs PM2 globally
+- Clones the application from GitHub
 - Installs the application's dependencies
 - Starts the application with PM2, passing the database server's IP address as an environment variable
 
 The most interesting part is how it connects the two tiers:
 ```yaml
 vars:
-  db_host: "{{ hostvars[groups['db'][0]]['ansible_host'] }}"
+  db_host: "mongodb://{{ hostvars['ec2-db-vm']['ansible_host'] }}:27017/posts"
 ```
 
 This line:
-1. Looks at all hosts in the "db" group (`groups['db']`)
-2. Takes the first one (`[0]`)
-3. Gets its variables (`hostvars[...]`)
-4. Extracts the `ansible_host` variable (the IP address)
+1. Gets the IP address of the database server (using Ansible's variable system)
+2. Formats it as a MongoDB connection string
+3. Specifies the database name (`posts`)
 
 Then, when starting the application:
 ```yaml
-shell: cd /home/ubuntu/app && DB_HOST={{ db_host }} pm2 start app.js
+shell: cd /repo/app && DB_HOST={{ db_host }} pm2 start app.js
 ```
 
-It sets the `DB_HOST` environment variable to the database server's IP address, so the application knows where to find the database.
+It sets the `DB_HOST` environment variable to the database server's connection string, so the application knows where to find the database.
 
 This single playbook automates the entire deployment process from start to finish, connecting all the pieces together.
 
@@ -868,52 +849,43 @@ This single playbook automates the entire deployment process from start to finis
 
 ### Day 1: Setting Up Infrastructure and App Node
 
-#### Step 1: Create Infrastructure with Terraform
+#### Step 1: Create EC2 Instances
 
-1. **Initialize Terraform**
-   ```bash
-   cd /path/to/tech501-terraform/create-ec2-instance
-   terraform init
-   ```
-   
-   **What this does**: Prepares Terraform to work with AWS by downloading necessary providers
-   
-   **Expected output**: Success message indicating initialization complete
+1. **Controller Instance:**
+```bash
+# Instance details
+Name: tech501-yourname-ubuntu-2204-ansible-controller
+Type: t3.micro
+Image: Ubuntu 22.04 LTS
+Security Group: Allow SSH (22)
+```
 
-2. **Plan Terraform Changes**
-   ```bash
-   terraform plan
-   ```
-   
-   **What this does**: Shows what resources Terraform will create without actually creating them
-   
-   **Expected output**: A list of resources that will be created (2 EC2 instances and 1 security group)
+2. **App Instance:**
+```bash
+# Instance details
+Name: tech501-yourname-ubuntu-2204-ansible-target-node-app
+Type: t3.micro
+Image: Ubuntu 22.04 LTS
+Security Group: Allow SSH (22), HTTP (80), Node.js (3000)
+```
 
-3. **Apply Terraform Changes**
-   ```bash
-   terraform apply
-   ```
-   
-   **What this does**: Creates the actual resources in AWS
-   
-   **Expected output**: Success message and output showing the public IP addresses of your instances
-
-4. **Save the IP Addresses**
-   
-   Make note of the IP addresses output by Terraform:
-   - `app_instance_public_ip`: The public IP of your application server
-   - `db_instance_public_ip`: The public IP of your database server
-   
-   You'll need these for the next steps.
+3. **Database Instance:**
+```bash
+# Instance details
+Name: tech501-yourname-ubuntu-2204-ansible-node-db
+Type: t3.micro
+Image: Ubuntu 22.04 LTS
+Security Group: Allow SSH (22), MongoDB (27017)
+```
 
 #### Step 2: Set Up the Ansible Controller
 
 1. **SSH into the Controller**
    ```bash
-   ssh -i ~/.ssh/your-key.pem ubuntu@<app_instance_public_ip>
+   ssh -i ~/.ssh/your-key.pem ubuntu@<controller_public_ip>
    ```
    
-   **What this does**: Connects to your application instance, which will be your Ansible controller
+   **What this does**: Connects to your controller instance
    
    **Expected output**: Welcome message from Ubuntu
 
@@ -954,7 +926,7 @@ This single playbook automates the entire deployment process from start to finis
    
    You need to copy your private key to the controller. From your local machine:
    ```bash
-   scp -i ~/.ssh/your-key.pem ~/.ssh/your-key.pem ubuntu@<app_instance_public_ip>:~/.ssh/id_rsa
+   scp -i ~/.ssh/your-key.pem ~/.ssh/your-key.pem ubuntu@<controller_public_ip>:~/.ssh/id_rsa
    ```
    
    **What this does**: Copies your private key to the controller
@@ -978,7 +950,7 @@ This single playbook automates the entire deployment process from start to finis
    ```bash
    cat > ~/ansible.cfg << 'CONFIG'
    [defaults]
-   inventory = hosts
+   inventory = hosts.yml
    remote_user = ubuntu
    private_key_file = ~/.ssh/id_rsa
    host_key_checking = False
@@ -995,12 +967,19 @@ This single playbook automates the entire deployment process from start to finis
 
 2. **Create Inventory File**
    ```bash
-   cat > ~/hosts << 'HOSTS'
-   [web]
-   ec2-app-vm ansible_host=<app_instance_public_ip> ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_rsa
-
-   [db]
-   ec2-db-vm ansible_host=<db_instance_public_ip> ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_rsa
+   cat > ~/hosts.yml << 'HOSTS'
+   all:
+     children:
+       web:
+         hosts:
+           ec2-app-vm:
+             ansible_host: <app_instance_private_ip>
+             ansible_user: ubuntu
+       db:
+         hosts:
+           ec2-db-vm:
+             ansible_host: <db_instance_private_ip>
+             ansible_user: ubuntu
    HOSTS
    ```
    
@@ -1019,20 +998,26 @@ This single playbook automates the entire deployment process from start to finis
 
 #### Step 5: Install Node.js on the App Server
 
-1. **Create the Playbook**
+1. **Create the Node.js Installation Playbook**
    ```bash
    cat > ~/install_nodejs.yml << 'PLAYBOOK'
    ---
    - name: Install Node.js and PM2
      hosts: web
      become: true
+     vars:
+       nodejs_version: "20.x"
+       nodejs_keyring: /usr/share/keyrings/nodesource.gpg
      
      tasks:
+       - name: Add NodeSource repository
+         apt_repository:
+           repo: "deb [signed-by={{ nodejs_keyring }}] https://deb.nodesource.com/node_{{ nodejs_version }} {{ ansible_distribution_release }} main"
+           state: present
+
        - name: Install Node.js
          apt:
-           name: 
-             - nodejs
-             - npm
+           name: nodejs
            state: present
            update_cache: yes
            
@@ -1047,7 +1032,7 @@ This single playbook automates the entire deployment process from start to finis
    
    **Expected output**: No output if successful
 
-2. **Run the Playbook**
+2. **Run the Node.js Installation Playbook**
    ```bash
    ansible-playbook install_nodejs.yml
    ```
@@ -1058,47 +1043,7 @@ This single playbook automates the entire deployment process from start to finis
 
 #### Step 6: Deploy the Application
 
-1. **Prepare the App Files**
-   
-   For this example, let's create a simple Node.js app:
-   ```bash
-   mkdir -p ~/app
-   cat > ~/app/app.js << 'APP'
-   const express = require('express');
-   const app = express();
-   const port = 3000;
-
-   app.get('/', (req, res) => {
-     res.send('Hello from the 2-tier app!');
-   });
-
-   app.get('/posts', (req, res) => {
-     res.send('This would fetch posts from the database');
-   });
-
-   app.listen(port, () => {
-     console.log(`App listening at http://localhost:${port}`);
-   });
-   APP
-   
-   cat > ~/app/package.json << 'PACKAGE'
-   {
-     "name": "sparta-test-app",
-     "version": "1.0.0",
-     "description": "A simple 2-tier app",
-     "main": "app.js",
-     "dependencies": {
-       "express": "^4.17.1"
-     }
-   }
-   PACKAGE
-   ```
-   
-   **What this does**: Creates a simple Express.js application
-   
-   **Expected output**: No output if successful
-
-2. **Create the Deployment Playbook**
+1. **Create the App Deployment Playbook**
    ```bash
    cat > ~/deploy_app.yml << 'PLAYBOOK'
    ---
@@ -1107,20 +1052,19 @@ This single playbook automates the entire deployment process from start to finis
      become: true
      
      tasks:
-       - name: Copy app files
-         synchronize:
-           src: ~/app/
-           dest: /home/ubuntu/app
-         become: false
-         
+       - name: Clone application
+         git:
+           repo: https://github.com/stravos97/node-sparta-test-app.git
+           dest: /repo
+           
        - name: Install app dependencies
          npm:
-           path: /home/ubuntu/app
+           path: /repo/app
            state: present
          become: false
          
        - name: Start app with PM2
-         shell: cd /home/ubuntu/app && pm2 start app.js
+         shell: cd /repo/app && pm2 start app.js
          become: false
    PLAYBOOK
    ```
@@ -1129,7 +1073,7 @@ This single playbook automates the entire deployment process from start to finis
    
    **Expected output**: No output if successful
 
-3. **Run the Deployment Playbook**
+2. **Run the App Deployment Playbook**
    ```bash
    ansible-playbook deploy_app.yml
    ```
@@ -1138,14 +1082,14 @@ This single playbook automates the entire deployment process from start to finis
    
    **Expected output**: Success messages for each task
 
-4. **Test the Application**
+3. **Test the Application**
    ```bash
    curl http://<app_instance_public_ip>:3000
    ```
    
    **What this does**: Tests if the application is running
    
-   **Expected output**: "Hello from the 2-tier app!"
+   **Expected output**: Welcome message from the application
 
 ### Day 2: Setting Up the Database and Integration
 
@@ -1161,21 +1105,25 @@ This single playbook automates the entire deployment process from start to finis
      
      tasks:
        - name: Import MongoDB public key
-         apt_key:
-           url: https://www.mongodb.org/static/pgp/server-7.0.asc
-           state: present
+         ansible.builtin.shell: |
+           curl -fsSL https://www.mongodb.org/static/pgp/server-7.0.asc | \
+           gpg -o /usr/share/keyrings/mongodb-server-7.0.gpg \
+           --dearmor
+         args:
+           creates: /usr/share/keyrings/mongodb-server-7.0.gpg
            
        - name: Add MongoDB repository
-         apt_repository:
-           repo: deb [ arch=amd64,arm64 ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/7.0 multiverse
+         ansible.builtin.apt_repository:
+           repo: "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] https://repo.mongodb.org/apt/ubuntu {{ ansible_distribution_release }}/mongodb-org/7.0 multiverse"
            state: present
-           filename: mongodb-org-7.0
            
-       - name: Install MongoDB
-         apt:
-           name: mongodb-org
+       - name: Install MongoDB 7.0.6
+         ansible.builtin.apt:
+           name:
+             - mongodb-org=7.0.6
+             - mongodb-org-database=7.0.6
+             - mongodb-org-server=7.0.6
            state: present
-           update_cache: yes
    PLAYBOOK
    ```
    
@@ -1204,14 +1152,13 @@ This single playbook automates the entire deployment process from start to finis
      
      tasks:
        - name: Configure MongoDB to accept connections
-         lineinfile:
+         replace:
            path: /etc/mongod.conf
-           regexp: '  bindIp: 127.0.0.1'
-           line: '  bindIp: 0.0.0.0'
-           backrefs: yes
+           regexp: 'bindIp: 127\.0\.0\.1'
+           replace: "bindIp: 0.0.0.0"
          
        - name: Start and enable MongoDB
-         service:
+         systemd:
            name: mongod
            state: started
            enabled: yes
@@ -1246,54 +1193,63 @@ This single playbook automates the entire deployment process from start to finis
    ```bash
    cat > ~/deploy_all.yml << 'PLAYBOOK'
    ---
-   - name: Configure MongoDB
+   # First play: Configure MongoDB
+   - name: Install and configure MongoDB
      hosts: db
      become: true
-     
      tasks:
        - name: Import MongoDB public key
-         apt_key:
-           url: https://www.mongodb.org/static/pgp/server-7.0.asc
-           state: present
+         ansible.builtin.shell: |
+           curl -fsSL https://www.mongodb.org/static/pgp/server-7.0.asc | \
+           gpg -o /usr/share/keyrings/mongodb-server-7.0.gpg \
+           --dearmor
+         args:
+           creates: /usr/share/keyrings/mongodb-server-7.0.gpg
            
        - name: Add MongoDB repository
-         apt_repository:
-           repo: deb [ arch=amd64,arm64 ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/7.0 multiverse
+         ansible.builtin.apt_repository:
+           repo: "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] https://repo.mongodb.org/apt/ubuntu {{ ansible_distribution_release }}/mongodb-org/7.0 multiverse"
            state: present
-           filename: mongodb-org-7.0
            
-       - name: Install MongoDB
-         apt:
-           name: mongodb-org
+       - name: Install MongoDB 7.0.6
+         ansible.builtin.apt:
+           name:
+             - mongodb-org=7.0.6
+             - mongodb-org-database=7.0.6
+             - mongodb-org-server=7.0.6
            state: present
-           update_cache: yes
            
-       - name: Configure MongoDB to accept connections
-         lineinfile:
+       - name: Update MongoDB bindIp
+         replace:
            path: /etc/mongod.conf
-           regexp: '  bindIp: 127.0.0.1'
-           line: '  bindIp: 0.0.0.0'
-           backrefs: yes
-         
-       - name: Start and enable MongoDB
-         service:
+           regexp: 'bindIp: 127\.0\.0\.1'
+           replace: "bindIp: 0.0.0.0"
+
+       - name: Start MongoDB
+         systemd:
            name: mongod
            state: started
            enabled: yes
 
+   # Second play: Configure Application
    - name: Deploy Node.js Application
      hosts: web
      become: true
      
      vars:
-       db_host: "{{ hostvars[groups['db'][0]]['ansible_host'] }}"
+       nodejs_version: "20.x"
+       nodejs_keyring: /usr/share/keyrings/nodesource.gpg
+       db_host: "mongodb://{{ hostvars['ec2-db-vm']['ansible_host'] }}:27017/posts"
      
      tasks:
+       - name: Add NodeSource repository
+         apt_repository:
+           repo: "deb [signed-by={{ nodejs_keyring }}] https://deb.nodesource.com/node_{{ nodejs_version }} {{ ansible_distribution_release }} main"
+           state: present
+
        - name: Install Node.js
          apt:
-           name: 
-             - nodejs
-             - npm
+           name: nodejs
            state: present
            update_cache: yes
            
@@ -1302,20 +1258,19 @@ This single playbook automates the entire deployment process from start to finis
            name: pm2
            global: yes
            
-       - name: Copy app files
-         synchronize:
-           src: ~/app/
-           dest: /home/ubuntu/app
-         become: false
-         
+       - name: Clone application
+         git:
+           repo: https://github.com/stravos97/node-sparta-test-app.git
+           dest: /repo
+           
        - name: Install app dependencies
          npm:
-           path: /home/ubuntu/app
+           path: /repo/app
            state: present
          become: false
          
        - name: Start app with PM2 and DB connection
-         shell: cd /home/ubuntu/app && DB_HOST={{ db_host }} pm2 start app.js
+         shell: cd /repo/app && DB_HOST={{ db_host }} pm2 start app.js
          become: false
    PLAYBOOK
    ```
@@ -1351,9 +1306,9 @@ This single playbook automates the entire deployment process from start to finis
    - **Issue**: Cannot connect to servers via SSH
    - **Solutions**:
      - Check security group allows SSH (port 22)
-     - Verify key permissions (chmod 400)
+     - Verify key permissions (chmod 400 for key.pem, chmod 600 for id_rsa)
      - Confirm correct IP addresses in inventory
-   - ***: Make sure your virtual firewall allows remote access and your key file has the right permissions.
+   - **Verification**: `ssh -i ~/.ssh/id_rsa -v ubuntu@<instance-ip>` (verbose mode shows more details)
 
 2. **MongoDB Connection Issues**
    - **Issue**: Application cannot connect to database
@@ -1361,7 +1316,8 @@ This single playbook automates the entire deployment process from start to finis
      - Verify MongoDB is running: `systemctl status mongod`
      - Check MongoDB configuration: `cat /etc/mongod.conf`
      - Confirm security group allows port 27017
-   - ***: Make sure your database is running, configured to accept connections, and your virtual firewall allows database traffic.
+     - Ensure proper bindIp setting (0.0.0.0 to accept all connections)
+   - **Verification**: `telnet <db_instance_ip> 27017` from the app server
 
 3. **Node.js App Problems**
    - **Issue**: Application doesn't start or crashes
@@ -1369,58 +1325,69 @@ This single playbook automates the entire deployment process from start to finis
      - Check PM2 logs: `pm2 logs`
      - Verify Node.js version: `node --version`
      - Check environment variables: `env | grep DB_HOST`
-   - ***: Look at the application logs to see error messages, make sure you have the right version of Node.js, and check if the application knows where to find the database.
+     - Ensure application dependencies are installed: `cd /repo/app && npm list`
+   - **Verification**: `pm2 status` to check if the app is running
+
+4. **Ansible Playbook Failures**
+   - **Issue**: Playbook execution fails
+   - **Solutions**:
+     - Run with `-v` flag for more verbose output: `ansible-playbook -v deploy_all.yml`
+     - Check syntax: `ansible-playbook --syntax-check deploy_all.yml`
+     - Run in check mode first: `ansible-playbook --check deploy_all.yml`
+   - **Verification**: Check each task's output for specific errors
 
 ### Best Practices
 
 1. **Security**
-   - Use specific CIDR blocks for SSH access
+   - Use specific CIDR blocks for SSH access, not 0.0.0.0/0 (anywhere)
    - Implement MongoDB authentication
    - Keep security group rules minimal
-   - ***: Only allow remote access from specific IP addresses, use passwords for your database, and only open the ports you actually need.
+   - Use SSH keys instead of passwords
+   - Regularly update system packages
 
 2. **Maintenance**
    - Regularly update Node.js and MongoDB
    - Monitor PM2 processes
    - Backup MongoDB data
-   - ***: Keep your software up to date, check that your application is running properly, and make regular backups of your database.
+   - Version control your infrastructure code
+   - Use clear naming conventions for EC2 instances and security groups
 
 3. **Scalability**
    - Use dynamic inventory
    - Implement load balancing
    - Consider containerization
-   - ***: As your application grows, you'll want to automatically discover new servers, distribute traffic across multiple servers, and package your application in containers for easier deployment.
+   - Create reusable roles for common tasks
+   - Test playbooks in development before deploying to production
 
 ## Learning Outcomes
 
 1. **Infrastructure as Code**
-   - Terraform for AWS resource management
+   - Automated infrastructure provisioning
    - Security group configuration
    - Network setup
-   - ***: You've learned how to automatically create and configure virtual computers in the cloud.
+   - Reproducible environments
 
 2. **Configuration Management**
    - Ansible playbook development
    - Inventory management
    - Multi-tier application deployment
-   - ***: You've learned how to automatically install and configure software on multiple computers.
+   - Environment variable handling
 
 3. **Best Practices**
    - Security considerations
    - Environment configuration
    - Application deployment strategies
-   - ***: You've learned how to deploy applications securely and efficiently.
+   - Infrastructure documentation as code
 
 ## Conclusion
 
-This project has shown you how to:
-1. Create virtual computers in the cloud using code
-2. Set up security rules to control access
-3. Install and configure a web application and database
-4. Connect them together to create a complete system
+This project has demonstrated how to use Infrastructure as Code (IaC) and Configuration Management to deploy a two-tier application on AWS. By automating the setup of both the infrastructure and the application, we've created a reproducible, maintainable, and scalable deployment process.
 
-The power of this approach is that you can:
-- Deploy the exact same setup multiple times
-- Make changes quickly and consistently
-- Document your entire infrastructure as code
-- Scale up easily as your needs grow
+The benefits of this approach include:
+- **Consistency**: Every deployment follows the same steps
+- **Version Control**: Infrastructure and configuration can be tracked in Git
+- **Automation**: Reduced manual intervention means fewer errors
+- **Documentation**: The code itself serves as documentation
+- **Scalability**: Adding more servers is as simple as updating the inventory
+
+As you continue your DevOps journey, you can build upon these foundations to create more complex infrastructures, implement continuous integration/continuous deployment (CI/CD) pipelines, and adopt cloud-native technologies like Kubernetes.
