@@ -3,14 +3,14 @@
 
 ## Table of Contents
 
-- [Overview](#overview)
-- [Architecture](#architecture)
-- [Key Concepts](key-concepts.md)
-- [Day 1: Infrastructure and App Node Setup](day1-setup.md)
-- [Day 2: Database Node Setup and Integration](day2-setup.md)
-- [Step-by-Step Implementation Guide](implementation-guide.md)
-- [Troubleshooting Guide](troubleshooting.md)
-- [Learning Outcomes](learning-outcomes.md)
+- [[#overview|Overview]]
+- [[#architecture|Architecture]]
+- [[key-concepts|Key Concepts]]
+- [[day1-setup|Day 1: Infrastructure and App Node Setup]]
+- [[day2-setup|Day 2: Database Node Setup and Integration]]
+- [[implementation-guide|Step-by-Step Implementation Guide]]
+- [[troubleshooting|Troubleshooting Guide]]
+- [[learning-outcomes|Learning Outcomes]]
 
 ## Overview
 
